@@ -1,0 +1,54 @@
+# Gradle
+.gradle
+build/
+!gradle/wrapper/gradle-wrapper.jar
+!**/src/main/resources/gradle-wrapper.jar
+
+# IntelliJ IDEA
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+
+# VS Code
+.vscode/
+
+# Eclipse
+.settings/
+.classpath
+.project
+bin/
+
+# Docker
+.docker/
+docker-compose.override.yml
+*.log
+
+# Sensitive information
+.env
+.env.local
+*.jks
+*.p12
+*.key
+*.pem
+
+# OS Specific
+.DS_Store
+Thumbs.db
+
+# Project Specific (Spring Boot & Microservices)
+**/target/
+**/build/
+**/logs/
+application-local.yml
+application-local.properties
+lexkeep/.gradle/
+lexkeep/build/
+lexkeep/*/build/
+lexkeep/*/bin/
+lexkeep/*/out/
+
+# Performance Tests artifacts
+performance-tests/results/
+performance-tests/reports/

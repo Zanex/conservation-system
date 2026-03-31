@@ -1,0 +1,118 @@
+version: '3.8'
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: lexkeep-postgres
+    environment:
+      POSTGRES_USER: lexkeep_user
+      POSTGRES_PASSWORD: LexKeepPassword2026!
+      POSTGRES_DB: lexkeep_db
+    ports: [ "5432:5432" ]
+    networks: [ lexkeep-net ]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+  # 2. MESSAGE BROKER (Apache Kafka Ufficiale, Modalità KRaft)
+  kafka:
+    image: apache/kafka:3.7.0
+    container_name: lexkeep-kafka
+    ports:
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093,EXTERNAL://0.0.0.0:9094
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:9094
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,EXTERNAL:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      # Configurazioni per single-node KRaft (evita il blocco dei consumer)
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      # L'immagine ufficiale richiede un ID Cluster esplicito per formattare lo storage KRaft
+      CLUSTER_ID: 'LexKeepClusterId2026=='
+    networks:
+      - lexkeep-net
+
+  minio:
+    image: minio/minio:latest
+    container_name: lexkeep-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: SuperSecretWorm2026
+    ports: [ "9000:9000", "9001:9001" ]
+    networks: [ lexkeep-net ]
+    volumes:
+      - minio_data:/data
+
+  minio-setup:
+    image: minio/mc:latest
+    container_name: lexkeep-minio-setup
+    depends_on: [ minio ]
+    entrypoint: >
+      /bin/sh -c "sleep 5; mc alias set myminio http://minio:9000 admin SuperSecretWorm2026; mc mb myminio/lexkeep-vault --with-lock; exit 0;"
+    networks: [ lexkeep-net ]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:24.0
+    container_name: lexkeep-keycloak
+    environment:
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    command: start-dev
+    ports: [ "8082:8080" ]
+    networks: [ lexkeep-net ]
+    volumes:
+      - keycloak_data:/opt/keycloak/data
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: lexkeep-prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+    ports: [ "9090:9090" ]
+    networks: [ lexkeep-net ]
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: lexkeep-grafana
+    volumes:
+      - ./monitoring/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources
+      - ./monitoring/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards
+      - ./monitoring/grafana/provisioning/dashboards:/var/lib/grafana/dashboards
+    ports: [ "3000:3000" ]
+    depends_on:
+      - prometheus
+    networks: [ lexkeep-net ]
+
+  loki:
+    image: grafana/loki:2.9.2
+    container_name: lexkeep-loki
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "3100:3100"
+    networks:
+      - lexkeep-net
+
+  promtail:
+    image: grafana/promtail:2.9.2
+    container_name: lexkeep-promtail
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./monitoring/promtail/config.yml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - lexkeep-net
+    depends_on:
+      - loki
+
+networks:
+  lexkeep-net:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  minio_data:
+  keycloak_data:
